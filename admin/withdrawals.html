@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Withdrawals - RCoin Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+  <div class="app-layout">
+    <div id="sidebar-container"></div>
+    <main class="main-content">
+      <div class="page-header">
+        <h1>Withdrawal Management</h1>
+        <p>Review and process withdrawal requests</p>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-status="">All</button>
+        <button class="tab-btn" data-status="pending">Pending</button>
+        <button class="tab-btn" data-status="processing">Processing</button>
+        <button class="tab-btn" data-status="completed">Completed</button>
+      </div>
+
+      <div class="glass-card">
+        <table class="admin-table">
+          <thead>
+            <tr><th>User</th><th>Amount</th><th>Fee</th><th>Net</th><th>Method</th><th>Status</th><th>Date</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="withdrawals-table"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/supabase-client.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/components/toast.js"></script>
+  <script src="../js/components/navbar.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    async function loadWithdrawals(status) {
+      const items = await Admin.getWithdrawals(status || null);
+      document.getElementById('withdrawals-table').innerHTML = items.length
+        ? items.map(w => `
+          <tr>
+            <td>${Utils.escapeHtml(w.user?.username || '—')}</td>
+            <td>${Utils.formatRCoin(w.amount)}</td>
+            <td>${Utils.formatRCoin(w.fee)}</td>
+            <td>${Utils.formatRCoin(w.net_amount)}</td>
+            <td>${w.method}</td>
+            <td><span class="badge badge-${w.status === 'completed' ? 'success' : w.status === 'pending' ? 'warning' : 'info'}">${w.status}</span></td>
+            <td>${Utils.formatDateTime(w.created_at)}</td>
+            <td>${w.status === 'pending' ? `
+              <select class="status-select" onchange="updateWithdrawal('${w.id}', this.value)">
+                <option value="">Action...</option>
+                <option value="processing">Process</option>
+                <option value="completed">Complete</option>
+                <option value="rejected">Reject</option>
+              </select>` : '—'}</td>
+          </tr>`).join('')
+        : '<tr><td colspan="8" class="empty-state">No withdrawals</td></tr>';
+    }
+
+    async function updateWithdrawal(id, status) {
+      if (!status) return;
+      await getSupabase().from('withdrawals').update({ status, processed_at: new Date().toISOString() }).eq('id', id);
+      Toast.show(`Withdrawal ${status}`, 'success');
+      loadWithdrawals();
+    }
+
+    async function init() {
+      await Auth.requireAdmin();
+      Navbar.render(document.getElementById('sidebar-container'), await Auth.getProfile());
+      loadWithdrawals();
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          loadWithdrawals(btn.dataset.status);
+        });
+      });
+    }
+    init();
+  </script>
+</body>
+</html>

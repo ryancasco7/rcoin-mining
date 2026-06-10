@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Management - RCoin Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+  <div class="app-layout">
+    <div id="sidebar-container"></div>
+    <main class="main-content">
+      <div class="page-header">
+        <h1>User Management</h1>
+        <p>Search, view, and manage platform users</p>
+      </div>
+
+      <div class="search-bar">
+        <input type="text" class="form-control" id="search-input" placeholder="Search by username or email...">
+        <button class="btn btn-primary" onclick="searchUsers()">Search</button>
+      </div>
+
+      <div class="glass-card">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Username</th>
+              <th>Email</th>
+              <th>Balance</th>
+              <th>Status</th>
+              <th>Mining</th>
+              <th>Joined</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-table"></tbody>
+        </table>
+        <div class="pagination" id="pagination"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/supabase-client.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/components/toast.js"></script>
+  <script src="../js/components/navbar.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    let currentPage = 0;
+    const pageSize = 20;
+
+    async function loadUsers(search = '') {
+      const { users, total } = await Admin.getUsers(search, currentPage, pageSize);
+      document.getElementById('users-table').innerHTML = users.map(u => `
+        <tr>
+          <td>${Utils.escapeHtml(u.username)}</td>
+          <td>${Utils.escapeHtml(u.email)}</td>
+          <td>${Utils.formatRCoin(u.balance)}</td>
+          <td><span class="badge badge-${u.user_status === 'active' ? 'success' : 'danger'}">${u.user_status}</span></td>
+          <td><span class="badge badge-${u.mining_status === 'active' ? 'success' : 'warning'}">${u.mining_status}</span></td>
+          <td>${Utils.formatDate(u.created_at)}</td>
+          <td class="admin-actions">
+            <select class="status-select" onchange="updateStatus('${u.id}', this.value)">
+              <option value="">Action...</option>
+              <option value="active">Activate</option>
+              <option value="suspended">Suspend</option>
+              <option value="banned">Ban</option>
+              <option value="flagged">Flag</option>
+            </select>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" class="empty-state">No users found</td></tr>';
+
+      const totalPages = Math.ceil(total / pageSize);
+      document.getElementById('pagination').innerHTML = `
+        <button ${currentPage === 0 ? 'disabled' : ''} onclick="changePage(-1)">Previous</button>
+        <span>Page ${currentPage + 1} of ${totalPages || 1}</span>
+        <button ${currentPage >= totalPages - 1 ? 'disabled' : ''} onclick="changePage(1)">Next</button>`;
+    }
+
+    function changePage(dir) { currentPage += dir; loadUsers(document.getElementById('search-input').value); }
+    function searchUsers() { currentPage = 0; loadUsers(document.getElementById('search-input').value); }
+
+    async function updateStatus(userId, status) {
+      if (!status) return;
+      try {
+        await Admin.updateUser(userId, { user_status: status });
+        Toast.show(`User status updated to ${status}`, 'success');
+        loadUsers(document.getElementById('search-input').value);
+      } catch (err) { Toast.show(err.message, 'error'); }
+    }
+
+    async function init() {
+      await Auth.requireAdmin();
+      Navbar.render(document.getElementById('sidebar-container'), await Auth.getProfile());
+      loadUsers();
+    }
+    init();
+  </script>
+</body>
+</html>

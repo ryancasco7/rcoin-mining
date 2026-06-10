@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mining Management - RCoin Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+  <div class="app-layout">
+    <div id="sidebar-container"></div>
+    <main class="main-content">
+      <div class="page-header">
+        <h1>Mining Management</h1>
+        <p>Configure mining rates, caps, and halving settings</p>
+      </div>
+
+      <div class="glass-card admin-form">
+        <form id="mining-settings-form">
+          <div class="settings-section">
+            <h3>Mining Rates</h3>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Base Mining Rate (RC/hr)</label>
+                <input type="number" class="form-control" id="base_mining_rate" step="0.01" min="0">
+              </div>
+              <div class="form-group">
+                <label>Mining Cap (RC/hr)</label>
+                <input type="number" class="form-control" id="mining_cap" step="0.01" min="0">
+              </div>
+            </div>
+            <div class="form-group toggle-switch">
+              <input type="checkbox" id="mining_enabled">
+              <label for="mining_enabled">Mining Enabled Globally</label>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <h3>Referral Rewards</h3>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Level 1 Rate (RC/hr)</label>
+                <input type="number" class="form-control" id="referral_level1_rate" step="0.01" min="0">
+              </div>
+              <div class="form-group">
+                <label>Level 2 Rate (RC/hr)</label>
+                <input type="number" class="form-control" id="referral_level2_rate" step="0.01" min="0">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Qualification Minimum (RC mined)</label>
+              <input type="number" class="form-control" id="referral_qualification_min" step="0.01" min="0">
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <h3>User Bonuses</h3>
+            <div class="form-row">
+              <div class="form-group">
+                <label>New User Bonus (RC)</label>
+                <input type="number" class="form-control" id="new_user_bonus" step="1" min="0">
+              </div>
+              <div class="form-group">
+                <label>Daily Login Window (hours)</label>
+                <input type="number" class="form-control" id="daily_login_hours" step="1" min="1">
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </form>
+      </div>
+
+      <div class="glass-card" style="margin-top:1.5rem;">
+        <div class="card-title">Halving Stages</div>
+        <table class="admin-table" id="halving-table"></table>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/supabase-client.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/components/toast.js"></script>
+  <script src="../js/components/navbar.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    async function init() {
+      await Auth.requireAdmin();
+      Navbar.render(document.getElementById('sidebar-container'), await Auth.getProfile());
+
+      const { data: settings } = await getSupabase().from('system_settings').select('*').limit(1).single();
+      if (settings) {
+        Object.keys(settings).forEach(key => {
+          const el = document.getElementById(key);
+          if (el) el.type === 'checkbox' ? el.checked = settings[key] : el.value = settings[key];
+        });
+      }
+
+      const { data: stages } = await getSupabase().from('halving_stages').select('*').order('stage');
+      document.getElementById('halving-table').innerHTML = `
+        <thead><tr><th>Stage</th><th>Name</th><th>Threshold</th><th>Multiplier</th></tr></thead>
+        <tbody>${(stages||[]).map(s => `
+          <tr><td>${s.stage}</td><td>${s.name}</td><td>${Utils.formatNumber(s.mined_threshold, 0)}</td><td>${s.reward_multiplier}x</td></tr>
+        `).join('')}</tbody>`;
+
+      document.getElementById('mining-settings-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await Admin.updateSettings({
+            base_mining_rate: parseFloat(document.getElementById('base_mining_rate').value),
+            mining_cap: parseFloat(document.getElementById('mining_cap').value),
+            mining_enabled: document.getElementById('mining_enabled').checked,
+            referral_level1_rate: parseFloat(document.getElementById('referral_level1_rate').value),
+            referral_level2_rate: parseFloat(document.getElementById('referral_level2_rate').value),
+            referral_qualification_min: parseFloat(document.getElementById('referral_qualification_min').value),
+            new_user_bonus: parseFloat(document.getElementById('new_user_bonus').value),
+            daily_login_hours: parseInt(document.getElementById('daily_login_hours').value)
+          });
+          Toast.show('Settings saved!', 'success');
+        } catch (err) { Toast.show(err.message, 'error'); }
+      });
+    }
+    init();
+  </script>
+</body>
+</html>

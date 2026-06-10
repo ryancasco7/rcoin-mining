@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Events - RCoin Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+  <div class="app-layout">
+    <div id="sidebar-container"></div>
+    <main class="main-content">
+      <div class="page-header">
+        <h1>Event Management</h1>
+        <p>Create mining boost and promotional events</p>
+      </div>
+
+      <div class="glass-card admin-form" style="margin-bottom:1.5rem;">
+        <div class="card-title">Create Event</div>
+        <form id="event-form">
+          <div class="form-group">
+            <label>Event Name</label>
+            <input type="text" class="form-control" id="event-name" required>
+          </div>
+          <div class="form-group">
+            <label>Description</label>
+            <textarea class="form-control" id="event-desc" rows="2"></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Type</label>
+              <select class="form-control" id="event-type">
+                <option value="double_mining">Double Mining</option>
+                <option value="referral_boost">Referral Boost</option>
+                <option value="daily_reward_boost">Daily Reward Boost</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Multiplier</label>
+              <input type="number" class="form-control" id="event-multiplier" step="0.1" min="1" value="2">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Starts At</label>
+              <input type="datetime-local" class="form-control" id="event-start" required>
+            </div>
+            <div class="form-group">
+              <label>Ends At</label>
+              <input type="datetime-local" class="form-control" id="event-end" required>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Create Event</button>
+        </form>
+      </div>
+
+      <div class="glass-card">
+        <div class="card-title">Events</div>
+        <div id="events-list"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/supabase-client.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/components/toast.js"></script>
+  <script src="../js/components/navbar.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    async function loadEvents() {
+      const events = await Admin.getEvents();
+      document.getElementById('events-list').innerHTML = events.length
+        ? events.map(e => `
+          <div style="padding:1rem; border-bottom:1px solid var(--glass-border); display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <strong>${Utils.escapeHtml(e.name)}</strong>
+              <span class="badge badge-info" style="margin-left:0.5rem;">${e.event_type}</span>
+              <span class="badge badge-${e.is_active ? 'success' : 'warning'}">${e.is_active ? 'Active' : 'Inactive'}</span>
+              <p style="color:var(--text-secondary); margin:0.25rem 0; font-size:0.85rem;">${e.multiplier}x multiplier · ${Utils.formatDateTime(e.starts_at)} — ${Utils.formatDateTime(e.ends_at)}</p>
+            </div>
+            <button class="btn btn-sm ${e.is_active ? 'btn-secondary' : 'btn-primary'}" onclick="toggleEvent('${e.id}', ${!e.is_active})">
+              ${e.is_active ? 'Deactivate' : 'Activate'}
+            </button>
+          </div>`).join('')
+        : '<p class="empty-state">No events</p>';
+    }
+
+    async function toggleEvent(id, active) {
+      await getSupabase().from('events').update({ is_active: active }).eq('id', id);
+      Toast.show(active ? 'Event activated' : 'Event deactivated', 'success');
+      loadEvents();
+    }
+
+    async function init() {
+      await Auth.requireAdmin();
+      Navbar.render(document.getElementById('sidebar-container'), await Auth.getProfile());
+      loadEvents();
+
+      document.getElementById('event-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await Admin.createEvent({
+            name: document.getElementById('event-name').value,
+            description: document.getElementById('event-desc').value,
+            event_type: document.getElementById('event-type').value,
+            multiplier: parseFloat(document.getElementById('event-multiplier').value),
+            starts_at: new Date(document.getElementById('event-start').value).toISOString(),
+            ends_at: new Date(document.getElementById('event-end').value).toISOString(),
+            is_active: false
+          });
+          Toast.show('Event created!', 'success');
+          e.target.reset();
+          loadEvents();
+        } catch (err) { Toast.show(err.message, 'error'); }
+      });
+    }
+    init();
+  </script>
+</body>
+</html>

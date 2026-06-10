@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rewards Center - RCoin Mining</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+  <div class="app-layout">
+    <div id="sidebar-container"></div>
+    <main class="main-content">
+      <div class="page-header">
+        <h1>Rewards Center</h1>
+        <p>Redeem your RCoins for exclusive rewards</p>
+      </div>
+
+      <div class="glass-card" style="text-align:center; padding:4rem 2rem;">
+        <div style="font-size:4rem; margin-bottom:1rem;">🎁</div>
+        <h2 style="margin-bottom:0.5rem;">Coming Soon</h2>
+        <p style="color:var(--text-secondary); max-width:500px; margin:0 auto 2rem;">
+          The Rewards Center is under development. Soon you'll be able to convert RCoins into gift cards, vouchers, premium features, and more.
+        </p>
+        <div class="stats-grid" style="max-width:600px; margin:0 auto;">
+          <div class="stat-card glass-card" style="opacity:0.6;">
+            <span class="stat-value">💳</span>
+            <span class="stat-label">Cash Conversion</span>
+          </div>
+          <div class="stat-card glass-card" style="opacity:0.6;">
+            <span class="stat-value">🎫</span>
+            <span class="stat-label">Gift Cards</span>
+          </div>
+          <div class="stat-card glass-card" style="opacity:0.6;">
+            <span class="stat-value">⭐</span>
+            <span class="stat-label">Premium Features</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card" style="margin-top:1.5rem;" id="withdrawal-section">
+        <div class="card-title">Withdrawals</div>
+        <div id="withdrawal-status">Loading...</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    async function init() {
+      await Auth.requireAuth();
+      const profile = await Auth.getProfile();
+      Navbar.render(document.getElementById('sidebar-container'), profile);
+
+      const { data: settings } = await getSupabase().from('system_settings').select('withdrawals_enabled, min_withdrawal, withdrawal_fee_percent').limit(1).single();
+      const el = document.getElementById('withdrawal-status');
+
+      if (!settings?.withdrawals_enabled) {
+        el.innerHTML = `
+          <div style="text-align:center; padding:2rem;">
+            <span class="badge badge-warning" style="font-size:1rem; padding:0.75rem 1.5rem;">Withdrawals are currently unavailable.</span>
+            <p style="color:var(--text-muted); margin-top:1rem; font-size:0.9rem;">Check back later for withdrawal options.</p>
+          </div>`;
+      } else {
+        el.innerHTML = `
+          <p>Minimum: ${Utils.formatRCoin(settings.min_withdrawal)} | Fee: ${settings.withdrawal_fee_percent}%</p>
+          <form id="withdrawal-form" style="margin-top:1rem; max-width:400px;">
+            <div class="form-group">
+              <label>Amount (RC)</label>
+              <input type="number" class="form-control" id="withdraw-amount" min="${settings.min_withdrawal}" step="0.01" required>
+            </div>
+            <div class="form-group">
+              <label>Method</label>
+              <select class="form-control" id="withdraw-method"><option value="bank">Bank Transfer</option><option value="paypal">PayPal</option></select>
+            </div>
+            <button type="submit" class="btn btn-primary">Request Withdrawal</button>
+          </form>`;
+      }
+    }
+    init();
+  </script>
+</body>
+</html>

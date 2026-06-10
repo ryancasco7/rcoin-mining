@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>System Settings - RCoin Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+  <div class="app-layout">
+    <div id="sidebar-container"></div>
+    <main class="main-content">
+      <div class="page-header">
+        <h1>System Settings</h1>
+        <p>Withdrawals, maintenance, and platform configuration</p>
+      </div>
+
+      <div class="glass-card admin-form">
+        <form id="system-settings-form">
+          <div class="settings-section">
+            <h3>Withdrawals</h3>
+            <div class="form-group toggle-switch">
+              <input type="checkbox" id="withdrawals_enabled">
+              <label for="withdrawals_enabled">Enable Withdrawals</label>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Minimum Withdrawal (RC)</label>
+                <input type="number" class="form-control" id="min_withdrawal" step="1" min="0">
+              </div>
+              <div class="form-group">
+                <label>Processing Fee (%)</label>
+                <input type="number" class="form-control" id="withdrawal_fee_percent" step="0.01" min="0">
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <h3>Platform</h3>
+            <div class="form-group toggle-switch">
+              <input type="checkbox" id="maintenance_mode">
+              <label for="maintenance_mode">Maintenance Mode</label>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </form>
+      </div>
+
+      <div class="glass-card" style="margin-top:1.5rem;">
+        <div class="card-title">Daily Reward Configuration</div>
+        <table class="admin-table" id="daily-config-table"></table>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/supabase-client.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/components/toast.js"></script>
+  <script src="../js/components/navbar.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    async function init() {
+      await Auth.requireAdmin();
+      Navbar.render(document.getElementById('sidebar-container'), await Auth.getProfile());
+
+      const { data: settings } = await getSupabase().from('system_settings').select('*').limit(1).single();
+      if (settings) {
+        ['withdrawals_enabled', 'maintenance_mode'].forEach(k => {
+          const el = document.getElementById(k);
+          if (el) el.checked = settings[k];
+        });
+        ['min_withdrawal', 'withdrawal_fee_percent'].forEach(k => {
+          const el = document.getElementById(k);
+          if (el) el.value = settings[k];
+        });
+      }
+
+      const { data: daily } = await getSupabase().from('daily_reward_config').select('*').order('day_number');
+      document.getElementById('daily-config-table').innerHTML = `
+        <thead><tr><th>Day</th><th>Reward (RC)</th><th>Bonus Day</th><th>Enabled</th></tr></thead>
+        <tbody>${(daily||[]).map(d => `
+          <tr><td>Day ${d.day_number}</td><td>${d.reward_amount}</td><td>${d.is_bonus_day ? '✅' : '—'}</td><td>${d.enabled ? '✅' : '❌'}</td></tr>
+        `).join('')}</tbody>`;
+
+      document.getElementById('system-settings-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await Admin.updateSettings({
+            withdrawals_enabled: document.getElementById('withdrawals_enabled').checked,
+            min_withdrawal: parseFloat(document.getElementById('min_withdrawal').value),
+            withdrawal_fee_percent: parseFloat(document.getElementById('withdrawal_fee_percent').value),
+            maintenance_mode: document.getElementById('maintenance_mode').checked
+          });
+          Toast.show('Settings saved!', 'success');
+        } catch (err) { Toast.show(err.message, 'error'); }
+      });
+    }
+    init();
+  </script>
+</body>
+</html>

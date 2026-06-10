@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task Management - RCoin Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+  <div class="app-layout">
+    <div id="sidebar-container"></div>
+    <main class="main-content">
+      <div class="page-header">
+        <h1>Task Management</h1>
+        <p>Create and manage user tasks and missions</p>
+      </div>
+
+      <div class="glass-card admin-form" style="margin-bottom:1.5rem;">
+        <div class="card-title">Add Task</div>
+        <form id="task-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Title</label>
+              <input type="text" class="form-control" id="task-title" required>
+            </div>
+            <div class="form-group">
+              <label>Reward (RC)</label>
+              <input type="number" class="form-control" id="task-reward" step="1" min="0" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Description</label>
+            <textarea class="form-control" id="task-desc" rows="2"></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Type</label>
+              <select class="form-control" id="task-type">
+                <option value="invite_friends">Invite Friends</option>
+                <option value="daily_login">Daily Login</option>
+                <option value="complete_profile">Complete Profile</option>
+                <option value="join_community">Join Community</option>
+                <option value="follow_social">Follow Social</option>
+                <option value="watch_video">Watch Video</option>
+                <option value="promotional">Promotional</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>External URL (optional)</label>
+              <input type="url" class="form-control" id="task-url">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Add Task</button>
+        </form>
+      </div>
+
+      <div class="glass-card">
+        <div class="card-title">Tasks</div>
+        <table class="admin-table">
+          <thead><tr><th>Title</th><th>Type</th><th>Reward</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="tasks-table"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/supabase-client.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/components/toast.js"></script>
+  <script src="../js/components/navbar.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    async function loadTasks() {
+      const tasks = await Admin.getTasks();
+      document.getElementById('tasks-table').innerHTML = tasks.map(t => `
+        <tr>
+          <td>${Utils.escapeHtml(t.title)}</td>
+          <td>${t.task_type}</td>
+          <td>${t.reward_amount} RC</td>
+          <td><span class="badge badge-${t.enabled ? 'success' : 'warning'}">${t.enabled ? 'Enabled' : 'Disabled'}</span></td>
+          <td class="admin-actions">
+            <button class="btn btn-sm btn-secondary" onclick="toggleTask('${t.id}', ${!t.enabled})">${t.enabled ? 'Disable' : 'Enable'}</button>
+            <button class="btn btn-sm btn-ghost" onclick="deleteTask('${t.id}')">Delete</button>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="5" class="empty-state">No tasks</td></tr>';
+    }
+
+    async function toggleTask(id, enabled) {
+      await Admin.saveTask({ id, enabled });
+      Toast.show(enabled ? 'Task enabled' : 'Task disabled', 'success');
+      loadTasks();
+    }
+
+    async function deleteTask(id) {
+      if (!confirm('Delete this task?')) return;
+      await Admin.deleteTask(id);
+      Toast.show('Task deleted', 'success');
+      loadTasks();
+    }
+
+    async function init() {
+      await Auth.requireAdmin();
+      Navbar.render(document.getElementById('sidebar-container'), await Auth.getProfile());
+      loadTasks();
+
+      document.getElementById('task-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await Admin.saveTask({
+            title: document.getElementById('task-title').value,
+            description: document.getElementById('task-desc').value,
+            task_type: document.getElementById('task-type').value,
+            reward_amount: parseFloat(document.getElementById('task-reward').value),
+            external_url: document.getElementById('task-url').value || null,
+            enabled: true
+          });
+          Toast.show('Task created!', 'success');
+          e.target.reset();
+          loadTasks();
+        } catch (err) { Toast.show(err.message, 'error'); }
+      });
+    }
+    init();
+  </script>
+</body>
+</html>

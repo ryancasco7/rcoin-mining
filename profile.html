@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile - RCoin Mining</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+  <div class="app-layout">
+    <div id="sidebar-container"></div>
+    <main class="main-content">
+      <div class="page-header">
+        <h1>Profile</h1>
+        <p>Manage your account and view statistics</p>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="col-4">
+          <div class="glass-card" style="text-align:center;">
+            <div class="user-avatar" id="profile-avatar" style="width:100px;height:100px;font-size:2rem;margin:0 auto 1rem;"></div>
+            <h3 id="profile-username"></h3>
+            <p style="color:var(--text-secondary);" id="profile-joined"></p>
+            <label class="btn btn-secondary btn-sm" style="margin-top:1rem; cursor:pointer;">
+              Upload Avatar
+              <input type="file" id="avatar-upload" accept="image/*" hidden>
+            </label>
+          </div>
+        </div>
+
+        <div class="col-8">
+          <div class="glass-card">
+            <div class="card-title">Edit Profile</div>
+            <form id="profile-form">
+              <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" class="form-control" id="edit-fullname">
+              </div>
+              <div class="form-group">
+                <label>Username</label>
+                <input type="text" class="form-control" id="edit-username">
+              </div>
+              <div class="form-group">
+                <label>Email</label>
+                <input type="email" class="form-control" id="edit-email" disabled>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Changes</button>
+            </form>
+          </div>
+
+          <div class="glass-card" style="margin-top:1.5rem;">
+            <div class="card-title">Change Password</div>
+            <form id="password-form">
+              <div class="form-group">
+                <label>New Password</label>
+                <input type="password" class="form-control" id="new-password" minlength="8" required>
+              </div>
+              <div class="form-group">
+                <label>Confirm Password</label>
+                <input type="password" class="form-control" id="confirm-new-password" required>
+              </div>
+              <button type="submit" class="btn btn-secondary">Update Password</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-6">
+          <div class="glass-card">
+            <div class="card-title">Statistics</div>
+            <div class="stats-grid" id="profile-stats"></div>
+          </div>
+        </div>
+
+        <div class="col-6">
+          <div class="glass-card">
+            <div class="card-title">Achievements</div>
+            <div id="achievements-grid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:0.75rem;"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/components/toast.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/achievements.js"></script>
+  <script>
+    let profile = null;
+
+    async function renderProfile() {
+      profile = await Auth.getProfile();
+      Navbar.render(document.getElementById('sidebar-container'), profile);
+
+      const avatarEl = document.getElementById('profile-avatar');
+      avatarEl.innerHTML = profile.avatar_url
+        ? `<img src="${profile.avatar_url}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
+        : Utils.getInitials(profile.full_name);
+
+      document.getElementById('profile-username').textContent = profile.username;
+      document.getElementById('profile-joined').textContent = 'Joined ' + Utils.formatDate(profile.created_at);
+      document.getElementById('edit-fullname').value = profile.full_name;
+      document.getElementById('edit-username').value = profile.username;
+      document.getElementById('edit-email').value = profile.email;
+
+      document.getElementById('profile-stats').innerHTML = `
+        <div class="stat-card"><span class="stat-value">${Utils.formatRCoin(profile.balance)}</span><span class="stat-label">Balance</span></div>
+        <div class="stat-card"><span class="stat-value">${Utils.formatRCoin(profile.total_mined)}</span><span class="stat-label">Total Mined</span></div>
+        <div class="stat-card"><span class="stat-value">${Utils.formatRCoin(profile.lifetime_earnings)}</span><span class="stat-label">Lifetime</span></div>
+        <div class="stat-card"><span class="stat-value">${profile.daily_streak}</span><span class="stat-label">Streak</span></div>
+      `;
+
+      Achievements.renderBadges(document.getElementById('achievements-grid'));
+    }
+
+    async function init() {
+      await Auth.requireAuth();
+      await renderProfile();
+
+      document.getElementById('profile-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await Auth.updateProfile({
+            full_name: document.getElementById('edit-fullname').value,
+            username: document.getElementById('edit-username').value
+          });
+          Toast.show('Profile updated!', 'success');
+          await renderProfile();
+        } catch (err) { Toast.show(err.message, 'error'); }
+      });
+
+      document.getElementById('password-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const pw = document.getElementById('new-password').value;
+        const confirm = document.getElementById('confirm-new-password').value;
+        if (pw !== confirm) { Toast.show('Passwords do not match', 'error'); return; }
+        try {
+          await Auth.updatePassword(pw);
+          Toast.show('Password updated!', 'success');
+          e.target.reset();
+        } catch (err) { Toast.show(err.message, 'error'); }
+      });
+
+      document.getElementById('avatar-upload').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          await Auth.uploadAvatar(file);
+          Toast.show('Avatar uploaded!', 'success');
+          await renderProfile();
+        } catch (err) { Toast.show(err.message, 'error'); }
+      });
+    }
+    init();
+  </script>
+</body>
+</html>

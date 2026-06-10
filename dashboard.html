@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - RCoin Mining</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+
+  <div class="app-layout">
+    <div id="sidebar-container"></div>
+
+    <main class="main-content">
+      <div id="announcements-container"></div>
+
+      <div class="page-header">
+        <h1>Dashboard</h1>
+        <p>Welcome back, <span id="welcome-name"></span></p>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="col-8">
+          <div class="glass-card" id="mining-card">
+            <div class="card-title">Mining Overview</div>
+            <div id="mining-content">Loading...</div>
+          </div>
+        </div>
+
+        <div class="col-4">
+          <div class="glass-card">
+            <div class="card-title">Daily Check-In</div>
+            <div id="daily-rewards-container"></div>
+          </div>
+        </div>
+
+        <div class="col-6">
+          <div class="glass-card">
+            <div class="card-title">Global Supply</div>
+            <div id="supply-info">
+              <p>Halving Stage: <strong id="halving-stage">—</strong></p>
+              <div id="supply-bar"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-6">
+          <div class="glass-card">
+            <div class="card-title">Referral Stats</div>
+            <div id="referral-stats-mini" class="stats-grid"></div>
+          </div>
+        </div>
+
+        <div class="col-6">
+          <div class="glass-card">
+            <div class="card-title">Recent Mining</div>
+            <div id="mining-history" class="activity-list"></div>
+          </div>
+        </div>
+
+        <div class="col-6">
+          <div class="glass-card">
+            <div class="card-title">Tasks & Missions</div>
+            <div id="tasks-list"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/fingerprint.js"></script>
+  <script src="js/components/toast.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/mining.js"></script>
+  <script src="js/referrals.js"></script>
+  <script src="js/notifications.js"></script>
+  <script src="js/daily-rewards.js"></script>
+  <script src="js/tasks.js"></script>
+  <script src="js/achievements.js"></script>
+  <script>
+    async function initDashboard() {
+      await Auth.requireAuth();
+      const profile = await Auth.getProfile();
+      Navbar.render(document.getElementById('sidebar-container'), profile);
+      document.getElementById('welcome-name').textContent = profile.username;
+
+      await Mining.init();
+      Mining.renderMiningCard(document.getElementById('mining-content'));
+      Mining.renderSupplyBar(document.getElementById('supply-bar'));
+
+      const supply = Mining.getSupplyInfo();
+      if (supply) {
+        document.getElementById('halving-stage').textContent = supply.halvingName;
+      }
+
+      Mining.onProfileUpdate = () => {
+        Mining.renderMiningCard(document.getElementById('mining-content'));
+      };
+
+      DailyRewards.renderStreakCalendar(document.getElementById('daily-rewards-container'));
+      Tasks.renderTaskList(document.getElementById('tasks-list'));
+      Achievements.checkAndUnlock();
+      Notifications.subscribeRealtime();
+
+      const history = await Mining.getRecentHistory(5);
+      const historyEl = document.getElementById('mining-history');
+      if (history.length) {
+        historyEl.innerHTML = history.map(h => `
+          <div class="activity-item">
+            <span class="activity-icon">${h.type === 'mine' ? '⛏️' : h.type === 'daily' ? '🎁' : '💰'}</span>
+            <div class="activity-info">
+              <strong>${Utils.escapeHtml(h.description || h.type)}</strong>
+              <span>${Utils.timeAgo(h.created_at)}</span>
+            </div>
+            <span class="activity-amount">+${Utils.formatRCoin(h.amount)}</span>
+          </div>
+        `).join('');
+      } else {
+        historyEl.innerHTML = '<p class="empty-state">No mining history yet</p>';
+      }
+
+      const refStats = await Referrals.getStats();
+      if (refStats) {
+        document.getElementById('referral-stats-mini').innerHTML = `
+          <div class="stat-card"><span class="stat-value">${refStats.level1}</span><span class="stat-label">Direct</span></div>
+          <div class="stat-card"><span class="stat-value">${refStats.level2}</span><span class="stat-label">Level 2</span></div>
+          <div class="stat-card highlight"><span class="stat-value">+${Utils.formatNumber(refStats.totalBonus, 2)}</span><span class="stat-label">RC/hr</span></div>
+        `;
+      }
+
+      const { data: announcements } = await getSupabase()
+        .from('announcements')
+        .select('*')
+        .eq('is_active', true)
+        .order('created_at', { ascending: false })
+        .limit(3);
+
+      if (announcements?.length) {
+        document.getElementById('announcements-container').innerHTML = announcements.map(a => `
+          <div class="announcement-banner">
+            <h4>${Utils.escapeHtml(a.title)}</h4>
+            <p>${Utils.escapeHtml(a.content)}</p>
+          </div>
+        `).join('');
+      }
+    }
+
+    initDashboard();
+  </script>
+</body>
+</html>

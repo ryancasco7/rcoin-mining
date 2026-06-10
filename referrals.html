@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Referrals - RCoin Mining</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+  <div class="app-layout">
+    <div id="sidebar-container"></div>
+    <main class="main-content">
+      <div class="page-header">
+        <h1>Referrals</h1>
+        <p>Invite friends and boost your mining rate</p>
+      </div>
+
+      <div id="referral-dashboard"></div>
+
+      <div class="glass-card" style="margin-top:1.5rem;">
+        <div class="card-title">How Referrals Work</div>
+        <div class="stats-grid">
+          <div class="stat-card glass-card">
+            <span class="stat-value">+0.1 RC/hr</span>
+            <span class="stat-label">Level 1 (Direct)</span>
+          </div>
+          <div class="stat-card glass-card">
+            <span class="stat-value">+0.05 RC/hr</span>
+            <span class="stat-label">Level 2 (Indirect)</span>
+          </div>
+        </div>
+        <p style="color:var(--text-secondary); margin-top:1rem; font-size:0.9rem;">
+          Referrals qualify when they verify their email, remain active, and reach the minimum mined amount.
+          Additional referrals beyond the mining cap still count toward leaderboards and achievements.
+        </p>
+      </div>
+
+      <div class="glass-card" style="margin-top:1.5rem;">
+        <div class="card-title">Your Referrals</div>
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="level1">Level 1</button>
+          <button class="tab-btn" data-tab="level2">Level 2</button>
+        </div>
+        <div id="referral-list"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/components/toast.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/referrals.js"></script>
+  <script>
+    let stats = null;
+    async function init() {
+      await Auth.requireAuth();
+      const profile = await Auth.getProfile();
+      Navbar.render(document.getElementById('sidebar-container'), profile);
+      Referrals.renderDashboard(document.getElementById('referral-dashboard'));
+      stats = await Referrals.getStats();
+      Referrals.renderReferralList(document.getElementById('referral-list'), stats.level1List);
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const list = btn.dataset.tab === 'level1' ? stats.level1List : stats.level2List;
+          Referrals.renderReferralList(document.getElementById('referral-list'), list);
+        });
+      });
+    }
+    init();
+  </script>
+</body>
+</html>

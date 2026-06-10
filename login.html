@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - RCoin Mining</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/auth.css">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-container">
+      <div class="auth-card">
+        <div class="auth-header">
+          <a href="/" class="auth-logo">
+            <span class="logo-icon">◆</span>
+            <span class="logo-text">RCoin</span>
+          </a>
+          <h1>Welcome Back</h1>
+          <p>Sign in to continue mining</p>
+        </div>
+
+        <div id="auth-message" class="form-error" style="display:none; text-align:center; margin-bottom:1rem;"></div>
+        <div id="success-message" class="badge badge-success" style="display:none; text-align:center; margin-bottom:1rem; padding:0.75rem;"></div>
+
+        <form id="login-form">
+          <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" class="form-control" placeholder="you@example.com" required autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" class="form-control" placeholder="Enter your password" required autocomplete="current-password">
+          </div>
+          <div class="checkbox-group">
+            <input type="checkbox" id="remember" checked>
+            <label for="remember">Remember me</label>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="login-btn">Sign In</button>
+        </form>
+
+        <div class="auth-footer">
+          <a href="#" id="forgot-password">Forgot password?</a>
+          <p style="margin-top:1rem;">Don't have an account? <a href="register.html">Register</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/fingerprint.js"></script>
+  <script src="js/components/toast.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    Auth.init().then(session => {
+      if (session) window.location.href = 'dashboard.html';
+    });
+
+    if (Utils.getQueryParam('verified') === 'true') {
+      document.getElementById('success-message').style.display = 'block';
+      document.getElementById('success-message').textContent = 'Email verified! You can now sign in.';
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('login-btn');
+      const msg = document.getElementById('auth-message');
+      msg.style.display = 'none';
+      Utils.showLoading(btn, true);
+
+      try {
+        await Auth.login(
+          document.getElementById('email').value,
+          document.getElementById('password').value,
+          document.getElementById('remember').checked
+        );
+        window.location.href = 'dashboard.html';
+      } catch (err) {
+        msg.textContent = err.message || 'Login failed';
+        msg.style.display = 'block';
+      } finally {
+        Utils.showLoading(btn, false);
+      }
+    });
+
+    document.getElementById('forgot-password').addEventListener('click', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value;
+      if (!email || !Utils.validateEmail(email)) {
+        Toast.show('Enter your email address first', 'error');
+        return;
+      }
+      try {
+        await Auth.resetPassword(email);
+        Toast.show('Password reset email sent!', 'success');
+      } catch (err) {
+        Toast.show(err.message, 'error');
+      }
+    });
+  </script>
+</body>
+</html>

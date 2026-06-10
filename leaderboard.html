@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leaderboard - RCoin Mining</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+  <div class="app-layout">
+    <div id="sidebar-container"></div>
+    <main class="main-content">
+      <div class="page-header">
+        <h1>Leaderboard</h1>
+        <p>Global rankings across the RCoin community</p>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="richest">Richest Users</button>
+        <button class="tab-btn" data-tab="miners">Top Miners</button>
+        <button class="tab-btn" data-tab="referrals">Referral Leaders</button>
+        <button class="tab-btn" data-tab="active">Most Active</button>
+      </div>
+
+      <div class="glass-card">
+        <div id="leaderboard-content">Loading...</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/leaderboard.js"></script>
+  <script>
+    const loaders = {
+      richest: () => Leaderboard.getRichest(),
+      miners: () => Leaderboard.getTopMiners(),
+      referrals: () => Leaderboard.getReferralLeaders(),
+      active: () => Leaderboard.getMostActive()
+    };
+
+    async function loadTab(tab) {
+      const data = await loaders[tab]();
+      Leaderboard.renderTable(document.getElementById('leaderboard-content'), data, tab);
+    }
+
+    async function init() {
+      await Auth.requireAuth();
+      const profile = await Auth.getProfile();
+      Navbar.render(document.getElementById('sidebar-container'), profile);
+      await loadTab('richest');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          loadTab(btn.dataset.tab);
+        });
+      });
+    }
+    init();
+  </script>
+</body>
+</html>

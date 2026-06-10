@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Announcements - RCoin Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+  <div class="app-layout">
+    <div id="sidebar-container"></div>
+    <main class="main-content">
+      <div class="page-header">
+        <h1>Announcements</h1>
+        <p>Create and manage platform announcements</p>
+      </div>
+
+      <div class="glass-card admin-form" style="margin-bottom:1.5rem;">
+        <div class="card-title">Create Announcement</div>
+        <form id="announcement-form">
+          <div class="form-group">
+            <label>Title</label>
+            <input type="text" class="form-control" id="ann-title" required>
+          </div>
+          <div class="form-group">
+            <label>Content</label>
+            <textarea class="form-control" id="ann-content" rows="3" required></textarea>
+          </div>
+          <div class="form-group">
+            <label>Type</label>
+            <select class="form-control" id="ann-type">
+              <option value="news">News</option>
+              <option value="update">Update</option>
+              <option value="maintenance">Maintenance</option>
+              <option value="event">Event</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary">Create</button>
+        </form>
+      </div>
+
+      <div class="glass-card">
+        <div class="card-title">Existing Announcements</div>
+        <div id="announcements-list"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/supabase-client.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/components/toast.js"></script>
+  <script src="../js/components/navbar.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    async function loadAnnouncements() {
+      const items = await Admin.getAnnouncements();
+      document.getElementById('announcements-list').innerHTML = items.length
+        ? items.map(a => `
+          <div style="padding:1rem; border-bottom:1px solid var(--glass-border);">
+            <strong>${Utils.escapeHtml(a.title)}</strong>
+            <span class="badge badge-info" style="margin-left:0.5rem;">${a.type}</span>
+            ${a.is_active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-warning">Inactive</span>'}
+            <p style="color:var(--text-secondary); margin:0.5rem 0; font-size:0.9rem;">${Utils.escapeHtml(a.content)}</p>
+            <span style="font-size:0.75rem; color:var(--text-muted);">${Utils.formatDateTime(a.created_at)}</span>
+          </div>`).join('')
+        : '<p class="empty-state">No announcements</p>';
+    }
+
+    async function init() {
+      await Auth.requireAdmin();
+      Navbar.render(document.getElementById('sidebar-container'), await Auth.getProfile());
+      loadAnnouncements();
+
+      document.getElementById('announcement-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await Admin.createAnnouncement({
+            title: document.getElementById('ann-title').value,
+            content: document.getElementById('ann-content').value,
+            type: document.getElementById('ann-type').value,
+            is_active: true
+          });
+          Toast.show('Announcement created!', 'success');
+          e.target.reset();
+          loadAnnouncements();
+        } catch (err) { Toast.show(err.message, 'error'); }
+      });
+    }
+    init();
+  </script>
+</body>
+</html>

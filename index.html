@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="RCoin Mining - Virtual rewards platform. Mine RCoins, earn through referrals, and climb the leaderboard.">
+  <title>RCoin Mining - Virtual Rewards Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/auth.css">
+</head>
+<body>
+  <div class="landing-page">
+    <nav class="landing-nav">
+      <a href="/" class="logo">
+        <span class="logo-icon">◆</span>
+        <span class="logo-text">RCoin</span>
+      </a>
+      <div class="nav-actions">
+        <a href="login.html" class="btn btn-ghost">Login</a>
+        <a href="register.html" class="btn btn-primary">Get Started</a>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <h1>Mine <span>RCoins</span><br>Build Your Network</h1>
+      <p>A centralized digital rewards ecosystem. Mine virtual RCoins continuously, boost your rate through referrals, and compete on global leaderboards.</p>
+      <div class="hero-actions">
+        <a href="register.html" class="btn btn-primary btn-lg">Start Mining Free</a>
+        <a href="login.html" class="btn btn-secondary btn-lg">Sign In</a>
+      </div>
+    </section>
+
+    <section class="features">
+      <div class="feature-card glass-card">
+        <div class="feature-icon">⛏️</div>
+        <h3>Continuous Mining</h3>
+        <p>Mine RCoins 24/7, even while offline. Your rewards accumulate based on server-side timestamps.</p>
+      </div>
+      <div class="feature-card glass-card">
+        <div class="feature-icon">👥</div>
+        <h3>Referral Boost</h3>
+        <p>Invite friends to increase your mining rate. Level 1 and Level 2 referrals stack up to the cap.</p>
+      </div>
+      <div class="feature-card glass-card">
+        <div class="feature-icon">🏆</div>
+        <h3>Leaderboards</h3>
+        <p>Compete globally. Climb rankings for balance, mining rate, referrals, and activity streaks.</p>
+      </div>
+      <div class="feature-card glass-card">
+        <div class="feature-icon">🎁</div>
+        <h3>Daily Rewards</h3>
+        <p>Check in daily to build streaks and earn bonus RCoins. Day 7 brings special rewards.</p>
+      </div>
+      <div class="feature-card glass-card">
+        <div class="feature-icon">📊</div>
+        <h3>Supply Tracking</h3>
+        <p>100 billion total supply with halving milestones. Track global mining progress in real-time.</p>
+      </div>
+      <div class="feature-card glass-card">
+        <div class="feature-icon">🔒</div>
+        <h3>Secure Platform</h3>
+        <p>Email verification, device protection, and anti-cheat systems keep the ecosystem fair.</p>
+      </div>
+    </section>
+
+    <section class="supply-showcase glass-card" id="supply-showcase">
+      <h2>Global Supply</h2>
+      <p style="color: var(--text-secondary); margin-bottom: 1rem;">100 Billion RCoin Maximum Supply</p>
+      <div id="landing-supply-bar"></div>
+      <div id="landing-supply-info" style="margin-top: 1rem; color: var(--text-secondary);"></div>
+    </section>
+
+    <p class="disclaimer">
+      RCoin is NOT a cryptocurrency and is NOT blockchain-based. RCoin is a centralized virtual rewards ecosystem powered by Supabase. RCoins have no monetary value and cannot be exchanged for real currency at this time.
+    </p>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/utils.js"></script>
+  <script>
+    initSupabase();
+    getSupabase().from('system_settings').select('*').limit(1).single().then(({ data }) => {
+      if (!data) return;
+      const total = Number(data.total_supply);
+      const mined = Number(data.total_mined);
+      const progress = Utils.calculateProgress(mined, total);
+      document.getElementById('landing-supply-bar').innerHTML = `
+        <div class="supply-progress"><div class="supply-progress-bar" style="width: ${progress}%"></div></div>
+        <div class="supply-stats">
+          <span>${Utils.formatNumber(mined, 0)} mined</span>
+          <span>${Utils.formatNumber(total - mined, 0)} remaining</span>
+        </div>`;
+      document.getElementById('landing-supply-info').textContent =
+        `Halving Stage: ${Utils.getHalvingStageName(data.current_halving_stage)}`;
+    });
+  </script>
+</body>
+</html>

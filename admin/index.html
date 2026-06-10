@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - RCoin Mining</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+  <div class="app-layout">
+    <div id="sidebar-container"></div>
+    <main class="main-content">
+      <div class="page-header">
+        <h1>Admin Dashboard</h1>
+        <p>Platform overview and management</p>
+      </div>
+
+      <div class="admin-grid" id="analytics-grid">Loading...</div>
+
+      <div class="dashboard-grid">
+        <div class="col-6">
+          <div class="glass-card">
+            <div class="card-title">Quick Actions</div>
+            <div style="display:flex; flex-wrap:wrap; gap:0.75rem;">
+              <a href="users.html" class="btn btn-secondary">Manage Users</a>
+              <a href="mining.html" class="btn btn-secondary">Mining Settings</a>
+              <a href="announcements.html" class="btn btn-secondary">Announcements</a>
+              <a href="events.html" class="btn btn-secondary">Events</a>
+              <a href="tasks.html" class="btn btn-secondary">Tasks</a>
+              <a href="settings.html" class="btn btn-secondary">System Settings</a>
+            </div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="glass-card">
+            <div class="card-title">Supply Overview</div>
+            <div id="admin-supply"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/supabase-client.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/components/navbar.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    async function init() {
+      await Auth.requireAdmin();
+      const profile = await Auth.getProfile();
+      Navbar.render(document.getElementById('sidebar-container'), profile);
+
+      const analytics = await Admin.getAnalytics();
+      document.getElementById('analytics-grid').innerHTML = `
+        <div class="glass-card admin-stat"><div class="value">${analytics.totalUsers}</div><div class="label">Total Users</div></div>
+        <div class="glass-card admin-stat"><div class="value">${analytics.activeUsers}</div><div class="label">Active Miners</div></div>
+        <div class="glass-card admin-stat"><div class="value">${analytics.todayRegistrations}</div><div class="label">Today's Signups</div></div>
+        <div class="glass-card admin-stat"><div class="value">${analytics.totalReferrals}</div><div class="label">Total Referrals</div></div>
+        <div class="glass-card admin-stat"><div class="value">${Utils.formatNumber(analytics.totalMined, 0)}</div><div class="label">Total Mined</div></div>
+        <div class="glass-card admin-stat"><div class="value">${Utils.getHalvingStageName(analytics.halvingStage)}</div><div class="label">Halving Stage</div></div>
+      `;
+
+      const progress = Utils.calculateProgress(analytics.totalMined, analytics.totalSupply);
+      document.getElementById('admin-supply').innerHTML = `
+        <div class="supply-progress"><div class="supply-progress-bar" style="width:${progress}%"></div></div>
+        <div class="supply-stats">
+          <span>${Utils.formatNumber(analytics.totalMined, 0)} mined</span>
+          <span>${Utils.formatNumber(analytics.remainingSupply, 0)} remaining</span>
+        </div>
+        <p style="margin-top:1rem; font-size:0.85rem; color:var(--text-secondary);">
+          Mining: ${analytics.miningEnabled ? '✅ Enabled' : '⛔ Disabled'} |
+          Withdrawals: ${analytics.withdrawalsEnabled ? '✅ Enabled' : '⛔ Disabled'}
+        </p>`;
+    }
+    init();
+  </script>
+</body>
+</html>
